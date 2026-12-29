@@ -848,7 +848,7 @@ async function tg(token,method,payload={}){
 
 // Worker ES module. Bindings: DB (D1), BOT_TOKEN (secret), SETUP_KEY (secret).
 const portal='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Настройка бота</title><style>body{max-width:480px;margin:9vh auto;padding:18px;font:17px/1.5 system-ui;color:#16483a}input,button{display:block;width:100%;margin:12px 0;padding:14px;font:inherit;border:1px solid #aacdc3;border-radius:14px;box-sizing:border-box}button{color:white;background:#006b55}</style><h2>ВетСмена · запуск</h2><p>Только для владельца. Введи отдельный пароль SETUP_KEY из настроек своего Worker. Не вводи токен Telegram.</p><form method="post" action="/connect"><input type="password" name="key" autocomplete="off" required minlength="24" placeholder="SETUP_KEY"><button>Подключить Telegram к этому адресу</button></form></html>'
-const sendText=(value,status=200,html=false)=>new Response(value,{status,headers:{'Content-Type':(html?'text/html':'text/plain')+'; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'",'Referrer-Policy':'no-referrer'}})
+const sendText=(value,status=200,html=false)=>new Response(value,{status,headers:{'Content-Type':(html?'text/html':'text/plain')+'; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'",'Referrer-Policy':'same-origin'}})
 async function webhook(request,env){
  const url=new URL(request.url)
  if(!env.DB||!env.BOT_TOKEN||!env.SETUP_KEY||env.SETUP_KEY.length<24||env.BOT_TOKEN===env.SETUP_KEY)return sendText('Проверь привязку DB и секреты BOT_TOKEN и SETUP_KEY.',503)
@@ -856,7 +856,7 @@ async function webhook(request,env){
  if(request.method!=='POST')return sendText('Нет страницы',404)
  const db=env.DB
  if(url.pathname==='/connect'){
-  if((request.headers.get('origin') && request.headers.get('origin')!=='null' && request.headers.get('origin')!==url.origin)||url.protocol!=='https:'||!url.hostname.endsWith('.workers.dev')||Number(request.headers.get('content-length'))>1024)return sendText('Открой адрес своего Worker на workers.dev.',403)
+  if(request.headers.get('origin')!==url.origin||url.protocol!=='https:'||!url.hostname.endsWith('.workers.dev')||Number(request.headers.get('content-length'))>1024)return sendText('Открой адрес своего Worker на workers.dev.',403)
   const form=await request.formData()
   if(form.get('key')!==env.SETUP_KEY)return sendText('Не удалось подтвердить ключ.',403)
   const target=url.origin+'/telegram'
