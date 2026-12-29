@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ВетСмена</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#f0f5f2;
+font-family:-apple-system,Arial,sans-serif;
+color:#183d32;
+}
+main{
+max-width:600px;
+margin:auto;
+padding:18px;
+}
+header{
+background:#10533e;
+color:white;
+padding:24px;
+border-radius:22px;
+margin-bottom:18px;
+}
+h1{margin:0;font-size:28px}
+h2{font-size:21px}
+p{line-height:1.55}
+.card{
+background:white;
+padding:20px;
+border-radius:18px;
+margin-bottom:14px;
+border:1px solid #dfe9e3;
+}
+button{
+width:100%;
+background:white;
+border:1px solid #d5e4dc;
+border-radius:14px;
+padding:17px;
+margin:5px 0;
+font-size:16px;
+font-weight:600;
+color:#174c3b;
+text-align:left;
+cursor:pointer;
+}
+button:active{background:#dcece3}
+.green{
+background:#176b4e;
+color:white;
+border:none;
+}
+.green:active{background:#104c38}
+small{color:#73847c}
+.progress{
+background:#ffffff35;
+height:7px;
+border-radius:10px;
+overflow:hidden;
+margin-top:15px;
+}
+#bar{
+height:100%;
+background:#e8c477;
+transition:width .3s;
+}
+footer{
+text-align:center;
+margin-top:25px;
+font-size:12px;
+color:#72877c;
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>🩺 ВетСмена</h1>
+<p id="rank"></p>
+<div class="progress"><div id="bar"></div></div>
+</header>
+<div id="app"></div>
+<footer>ВетСмена • Версия 1.0<br>
+Учебный симулятор. Не заменяет консультацию ветеринарного врача.</footer>
+</main>
+<script>
+const tg=window.Telegram?.WebApp;
+tg?.ready();
+tg?.expand();
+
+const patients=[
+{
+type:"🐴 Лошадь",
+name:"Гром",
+age:"8 лет",
+sym:"Отказывается от корма, оглядывается на живот и периодически пытается лечь.",
+history:"Беспокойство началось около часа назад. Количество навоза уменьшилось.",
+exam:"Учащённый пульс, потливость, ослабленные кишечные шумы.",
+answers:["Бронхит","Колики","Ламинит"],
+correct:1,
+info:"Боль в животе, беспокойство и изменение работы кишечника характерны для колик. Необходимо срочное ветеринарное обследование."
+},
+{
+type:"🐴 Лошадь",
+name:"Искра",
+age:"11 лет",
+sym:"Передвигается коротким шагом, неохотно поворачивается.",
+history:"Недавно получила свободный доступ к молодой траве.",
+exam:"Передние копыта тёплые, пальцевой пульс усилен. Переносит вес назад.",
+answers:["Ламинит","Миозит","Бронхит"],
+correct:0,
+info:"Характерная поза, болезненность обоих передних копыт и усиленный пальцевой пульс позволяют подозревать ламинит. Требуется срочный осмотр."
+},
+{
+type:"🐴 Лошадь",
+name:"Ветер",
+age:"6 лет",
+sym:"Кашляет во время кормления, вытягивает шею.",
+history:"Быстро поедал гранулированный корм.",
+exam:"Из ноздрей выделяется слюна с частицами корма. Глотание затруднено.",
+answers:["Ларингит","Астма","Закупорка пищевода"],
+correct:2,
+info:"Нарушение глотания и появление корма в носовых выделениях характерны для закупорки пищевода. Необходима экстренная помощь."
+},
+{
+type:"🐶 Собака",
+name:"Бруно",
+age:"7 лет",
+sym:"Беспокоится, пытается вырвать, но безрезультатно.",
+history:"Симптомы появились после кормления. Порода — немецкий дог.",
+exam:"Живот увеличен и напряжён, слизистые бледные, пульс слабый.",
+answers:["Подозрение на заворот желудка","Отит","Аллергия"],
+correct:0,
+info:"Быстрое увеличение живота и безрезультатные позывы к рвоте требуют исключения заворота желудка. Это экстренное состояние."
+},
+{
+type:"🐶 Собака",
+name:"Луна",
+age:"4 года",
+sym:"Тяжело дышит, шатается и плохо реагирует на окружающих.",
+history:"Длительная прогулка в жаркую погоду.",
+exam:"Температура 41,3 °C. Нарушение координации и сознания.",
+answers:["Гастрит","Тепловой удар","Артрит"],
+correct:1,
+info:"Перегрев в сочетании с неврологическими нарушениями указывает на возможный тепловой удар. Требуется немедленная помощь."
+},
+{
+type:"🐶 Собака",
+name:"Чип",
+age:"2 года",
+sym:"Повторная рвота и отказ от пищи.",
+history:"Накануне разгрыз резиновую игрушку. Часть игрушки пропала.",
+exam:"Болезненный живот. На УЗИ виден объект в тонкой кишке и расширенные петли перед ним.",
+answers:["Отит","Дерматит","Кишечная непроходимость"],
+correct:2,
+info:"Инородное тело и расширение кишечника перед препятствием указывают на механическую непроходимость. Требуется срочная оценка хирургом."
+},
+{
+type:"🐱 Кошка",
+name:"Марс",
+age:"5 лет",
+sym:"Кот постоянно садится в лоток и жалобно мяукает.",
+history:"Владелец не замечал мочи с вечера.",
+exam:"Мочевой пузырь увеличен, напряжён и болезнен.",
+answers:["Обструкция уретры","Запор","Гастрит"],
+correct:0,
+info:"Отсутствие мочи при переполненном мочевом пузыре указывает на возможную закупорку уретры. Состояние угрожает жизни."
+},
+{
+type:"🐱 Кошка",
+name:"Мята",
+age:"2 года",
+sym:"Владелец обнаружил пыльцу на морде кошки.",
+history:"Кошка жевала листья настоящей лилии.",
+exam:"На данный момент видимых симптомов нет.",
+answers:["Сезонная линька","Риск отравления лилией","Артрит"],
+correct:1,
+info:"Лилии опасны для кошек и могут вызвать острое поражение почек. Даже при отсутствии симптомов требуется срочное обращение в клинику."
+},
+{
+type:"🐱 Кошка",
+name:"Сима",
+age:"6 лет",
+sym:"Периодически кашляет, вытягивая шею.",
+history:"Приступы повторяются несколько недель. Шерсть при кашле не выходит.",
+exam:"Свистящее дыхание на выдохе. На рентгене усилен бронхиальный рисунок.",
+answers:["Цистит","Непроходимость кишечника","Подозрение на астму"],
+correct:2,
+info:"Кашель и свистящее дыхание позволяют подозревать астму. Для подтверждения необходимо исключить другие заболевания дыхательных путей."
+}
+];
+
+const app=document.getElementById("app");
+let data={done:[],errors:[],total:0,right:0};
+try{
+data=JSON.parse(localStorage.getItem("vetGame1"))||data;
+}catch(e){}
+
+let current=0;
+let historyOpen=false;
+let examOpen=false;
+
+function save(){
+try{
+localStorage.setItem("vetGame1",JSON.stringify(data));
+}catch(e){}
+let xp=data.done.length*10;
+let rank=xp>=90?"Главный врач":
+xp>=70?"Ветеринарный врач":
+xp>=40?"Ассистент":
+xp>=20?"Стажёр":"Студент";
+document.getElementById("rank").textContent=
+rank+" • "+xp+" XP";
+document.getElementById("bar").style.width=
+(xp/90*100)+"%";
+}
+
+function btn(text,fn,green=false){
+let b=document.createElement("button");
+b.textContent=text;
+b.onclick=fn;
+if(green)b.className="green";
+app.appendChild(b);
+}
+
+function show(html){
+app.innerHTML='<div class="card">'+html+'</div>';
+window.scrollTo(0,0);
+}
+
+function menu(){
+save();
+show("<h2>Добро пожаловать!</h2><p>Сегодня ты дежурный ветеринарный врач. Принимай пациентов, проводи обследования и ставь предварительные диагнозы.</p><small>Изучено случаев: "+data.done.length+" из "+patients.length+"</small>");
+btn("🩺 Начать смену",choose,true);
+btn("🎲 Случайный пациент",()=>randomPatient());
+btn("👤 Мой профиль",profile);
+btn("📚 Справочник",book);
+btn("📝 Работа над ошибками ("+data.errors.length+")",errors);
+btn("❓ Как играть",help);
+}
+
+function choose(){
+show("<h2>Выбери направление</h2><p>Каких пациентов ты сегодня принимаешь?</p>");
+btn("🐴 Лошади",()=>randomPatient("🐴 Лошадь"));
+btn("🐶 Собаки",()=>randomPatient("🐶 Собака"));
+btn("🐱 Кошки",()=>randomPatient("🐱 Кошка"));
+btn("🏠 Главное меню",menu);
+}
+
+function randomPatient(type){
+let list=patients.map((p,i)=>i)
+.filter(i=>!type||patients[i].type===type);
+let fresh=list.filter(i=>!data.done.includes(i));
+if(fresh.length)list=fresh;
+start(list[Math.floor(Math.random()*list.length)]);
+}
+
+function start(i){
+current=i;
+historyOpen=false;
+examOpen=false;
+patient();
+}
+
+function patient(){
+let p=patients[current];
+let html="<h2>"+p.type+" — "+p.name+"</h2>";
+html+="<small>Возраст: "+p.age+"</small>";
+html+="<h3>Жалобы владельца</h3><p>"+p.sym+"</p>";
+if(historyOpen)
+html+="<h3>Анамнез</h3><p>"+p.history+"</p>";
+if(examOpen)
+html+="<h3>Результаты осмотра</h3><p>"+p.exam+"</p>";
+show(html);
+
+if(!historyOpen)
+btn("💬 Собрать анамнез",()=>{
+historyOpen=true;
+patient();
+});
+if(!examOpen)
+btn("🩺 Обследовать пациента",()=>{
+examOpen=true;
+patient();
+});
+if(historyOpen&&examOpen){
+let h=document.createElement("h3");
+h.textContent="Какой диагноз наиболее вероятен?";
+app.appendChild(h);
+p.answers.forEach((a,i)=>btn(a,()=>answer(i)));
+}
+btn("🏠 Главное меню",menu);
+}
+
+function answer(i){
+let p=patients[current];
+let correct=i===p.correct;
+data.total++;
+let earned=0;
+
+if(correct){
+data.right++;
+if(!data.done.includes(current)){
+data.done.push(current);
+earned=10;
+}
+data.errors=data.errors.filter(x=>x!==current);
+}else{
+if(!data.errors.includes(current))
+data.errors.push(current);
+}
+
+save();
+
+show("<h2>"+(correct?"✅ Верное решение":"❌ Ошибка")+"</h2>"+
+"<p>Твой ответ: "+p.answers[i]+"</p>"+
+"<p><b>Правильный ответ:</b><br>"+p.answers[p.correct]+"</p>"+
+"<h3>Разбор случая</h3><p>"+p.info+"</p>"+
+"<b>+"+earned+" XP</b>");
+
+btn("🩺 Следующий пациент",()=>randomPatient(p.type),true);
+if(!correct)btn("🔄 Повторить случай",()=>start(current));
+btn("🏠 Главное меню",menu);
+}
+
+function profile(){
+let accuracy=data.total?
+Math.round(data.right/data.total*100):0;
+show("<h2>👤 Мой профиль</h2>"+
+"<p>Завершено приёмов: "+data.total+"</p>"+
+"<p>Правильных решений: "+data.right+"</p>"+
+"<p>Точность: "+accuracy+"%</p>"+
+"<p>Опыт: "+data.done.length*10+" XP</p>"+
+"<p>Ошибок для повторения: "+data.errors.length+"</p>");
+btn("🏠 Главное меню",menu);
+}
+
+function errors(){
+show("<h2>📝 Работа над ошибками</h2>"+
+(data.errors.length?"<p>Выбери пациента для повторного приёма.</p>":"<p>Пока ошибок нет!</p>"));
+data.errors.forEach(i=>{
+btn(patients[i].type+" — "+patients[i].name,()=>start(i));
+});
+btn("🏠 Главное меню",menu);
+}
+
+function book(){
+show("<h2>📚 Справочник</h2><p>Выбери заболевание для изучения.</p>");
+patients.forEach(p=>{
+btn(p.answers[p.correct],()=>{
+show("<h2>"+p.answers[p.correct]+"</h2><p>"+p.info+"</p>");
+btn("📚 Назад",book);
+btn("🏠 Главное меню",menu);
+});
+});
+btn("🏠 Главное меню",menu);
+}
+
+function help(){
+show("<h2>Как играть?</h2>"+
+"<p>1. Выбери животное.</p>"+
+"<p>2. Изучи жалобы владельца.</p>"+
+"<p>3. Собери анамнез и проведи обследование.</p>"+
+"<p>4. Выбери предварительный диагноз.</p>"+
+"<p>5. Изучи разбор случая.</p>"+
+"<p>За каждый впервые правильно решённый случай начисляется 10 XP.</p>"+
+"<p>Прогресс сохраняется на этом устройстве.</p>");
+btn("🏠 Главное меню",menu);
+}
+
+menu();
+</script>
+</body>
+</html>
