@@ -706,7 +706,7 @@ function handle(s,raw){
     (isPlan||urgent)&&s.support?planGoals[p.source][1]:'',
     (isPlan||urgent)&&!s.support&&p.urgent===2&&!s.triage?'⏱ А насколько это срочно? Может, помощь нужна прямо сейчас?':'',
     !isPlan&&!urgent&&!dx?'📝 Записал.':'',
-    s.entry&&s.plan?'🎯 Всё готово для разбора. Жми «Вывод» → «Разбор» или продолжай осмотр.':''
+    s.entry&&s.plan?'🎯 Всё готово для разбора. Жми «🎓 Разбор» или продолжай осмотр.':''
    ].filter(Boolean).join('\n'))
  }
  if(/^(кто|паспорт|вес|сколько весит|кличка|возраст|пол|порода|сколько лет|масса)/.test(q))return msg('Пациент',r.name+' · '+identity(r))
@@ -756,7 +756,7 @@ const planGoals={
 
 // Запуск в Node.js 24 с BOT_TOKEN, либо отдельный модуль Cloudflare Workers.
 // Код из этого файла нельзя вставлять в index.html.
-const homeKeys=[['💬 Спросить','🩺 Осмотр','🧪 Анализы'],['📋 Карта','✅ Вывод','➕ Ещё'],['🏠 Меню']]
+const homeKeys=[['💬 Спросить','🩺 Осмотр','🧪 Анализы'],['📋 Карта','🎓 Разбор','➕ Ещё'],['🏠 Меню']]
 const doneKeys=[['➡️ Следующий пациент','🔁 Повторить'],['🐴 Лошади','🐶 Собаки','🐱 Кошки'],['📊 Практика','🏠 Меню']]
 const extras=[['Вызвать врача','Динамика'],['Выбор пациента','Практика'],['Помощь','⬅️ Назад']]
 const menuKeys=[['🐴 Лошади','🐶 Собаки','🐱 Кошки'],['🎲 Случайный пациент'],['▶️ Продолжить приём'],['📊 Практика','❓ Помощь']]
@@ -787,6 +787,12 @@ function trio(s,kind){
  return out
 }
 const dxOptions=p=>mix([p,...mix(protocols.filter(x=>x!==p&&x.kind===p.kind)).slice(0,2)]).map(x=>x.dx)
+// Три версии диагноза: постоянны в течение приёма, в новом приёме подбираются заново.
+function visitOptions(s){
+ const key=s.id+':'+s.run
+ if(s.optionsKey!==key){s.optionsKey=key;s.options=dxOptions(records[s.id].p)}
+ return s.options
+}
 const sqlSchema='CREATE TABLE IF NOT EXISTS visits2(chat INTEGER PRIMARY KEY, rev INTEGER NOT NULL, state TEXT NOT NULL)'
 const sqlLoad='SELECT state,rev FROM visits2 WHERE chat=?'
 const sqlSave='INSERT INTO visits2(chat,rev,state) VALUES(?,?,?) ON CONFLICT(chat) DO UPDATE SET rev=excluded.rev,state=excluded.state WHERE excluded.rev>visits2.rev'
@@ -794,10 +800,10 @@ const sqlDelete='DELETE FROM visits2 WHERE chat=?'
 function native(s,raw){
  const text=raw.replace(/^\/(\w+)@\w+/,'/$1').trim(),q=clean(text)
  const r=records[s.id]
- const normal=()=>s.closed?doneKeys:homeKeys
+ const normal=()=>s.closed?doneKeys:[...visitOptions(s).map(x=>[x]),...homeKeys]
  const reply=(value,k=normal())=>({text:value.length>3900?value.slice(0,3830)+'\n… Полная переписка выше.':value,reply_markup:{keyboard:k.map(row=>row.map(text=>({text}))),resize_keyboard:true,is_persistent:true,input_field_placeholder:'Вопрос или действие…'},link_preview_options:{is_disabled:true}})
  const initial=()=>{const a=records[s.id];const hi=/^(Доктор|Ой|Послушайте|Смотрите)/.test(a.quote)?'':pick(openers,s)
- return reply(icons[a.p.kind]+' '+a.name+' · '+identity(a)+'\n\n🗣 Владелец\n«'+(hi?hi+' ':'')+a.quote+'»\n\n'+(s.closed?'Этот приём уже закрыт. Бери следующего!':pick(['Твой ход, доктор. С чего начнёшь?','Что спросишь первым делом?','Пациент перед тобой. Действуй!','Разбирайся: спрашивай, смотри, назначай.'],s)))}
+ return reply(icons[a.p.kind]+' '+a.name+' · '+identity(a)+'\n\n🗣 Владелец\n«'+(hi?hi+' ':'')+a.quote+'»\n\n'+(s.closed?'':'🤔 Три версии, верная одна:\n'+visitOptions(s).map((x,i)=>(i+1)+'. '+x).join('\n')+'\n\nЖми кнопку с диагнозом. Сначала можно расспросить и осмотреть.\n\n')+(s.closed?'Этот приём уже закрыт. Бери следующего!':pick(['Твой ход, доктор. С чего начнёшь?','Что спросишь первым делом?','Пациент перед тобой. Действуй!','Разбирайся: спрашивай, смотри, назначай.'],s)))}
  const menu=()=>reply(pick(hello,s)+'\n\nКого будем лечить?\n🐴 68 случаев с лошадьми\n🐶 16 с собаками\n🐱 16 с кошками\n\n'+intro,menuKeys)
  if(!text)return reply('🙈 Я пока читаю только текст. Напиши вопрос словами или нажми кнопку.')
  if(/^(start( .*)?|menu|меню|главное меню)$/.test(q))return menu()
@@ -838,18 +844,18 @@ function native(s,raw){
  if(id!==null){
    if(!records[id])return reply('🤔 Такого пациента нет. Номера от 1 до 100.')
    if(q!=='подтвердить смену'&&!s.closed&&(s.seen.length||s.entry||s.triage||s.plan)){
-     s.pending=id;return reply('✋ Этот пациент ещё на приёме. Бросить его без разбора и взять другого?',[['Подтвердить смену','Продолжить']])
+     s.pending=id;return reply('✋ Приём не закрыт: '+r.name+'. Оставить без разбора и взять другого пациента?',[['Подтвердить смену','Продолжить']])
    }
    delete s.pending;choose(s,id);return initial()
  }
  delete s.pending
  if(['shift','выбор пациента','смена'].includes(q))return reply(mapKeys['выбор пациента'],speciesKeys)
  const actionKeys={'вывод':[],'спросить':askKeys,'осмотр':examKeys,'анализы':labKeys,'еще':extras}
- if(q==='вывод'&&!s.closed)return reply('🧠 Что у пациента? Выбери одну из трёх версий или напиши свою: «Гипотеза: …». Потом запиши «План: …» и жми «Разбор».',[...dxOptions(r.p).map(x=>[x]),['Записать план','Вызвать врача'],['Разбор','⬅️ Назад']])
+ if(q==='вывод'&&!s.closed)return reply('🧠 Что у пациента? Выбери одну из трёх версий или напиши свою: «Гипотеза: …». Потом запиши «План: …» и жми «Разбор».',[...visitOptions(s).map(x=>[x]),['Записать план','Вызвать врача'],['Разбор','⬅️ Назад']])
  const option=!s.closed&&protocols.find(p=>p.kind===r.p.kind&&clean(p.dx)===q)
  if(option){
    s.entry=true;s.correct=option===r.p;s.evidence=s.seen.filter(k=>r.p.keys.includes(k))
-   return reply('📝 Версия принята — '+option.dx+'.\nТеперь план: напиши «План: …». Ответ наставника — после кнопки «Разбор».',[['Записать план','Разбор'],['✅ Вывод','⬅️ Назад']])
+   return reply('📝 Версия принята — '+option.dx+'.\nТеперь план: напиши «План: …». Ответ наставника — после кнопки «🎓 Разбор».',[['Записать план','🎓 Разбор'],['⬅️ Назад']])
  }
  if(Object.hasOwn(actionKeys,q)&&!s.closed)return reply(mapKeys[q],actionKeys[q])
  if(q==='все исследования')return reply('🔬 Что назначаем? Напиши название из списка.\n'+toolsFor(r.p.kind).filter(k=>cat(k)===2).map(k=>names[k]).join(', ')+'.')
