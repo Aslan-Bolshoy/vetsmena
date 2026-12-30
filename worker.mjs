@@ -758,16 +758,16 @@ const planGoals={
 // Код из этого файла нельзя вставлять в index.html.
 const homeKeys=[['💬 Спросить','🩺 Осмотр','🧪 Анализы'],['📋 Карта','✅ Вывод','➕ Ещё'],['🏠 Меню']]
 const doneKeys=[['➡️ Следующий пациент','🔁 Повторить'],['🐴 Лошади','🐶 Собаки','🐱 Кошки'],['📊 Практика','🏠 Меню']]
-const extras=[['Вызвать врача','Динамика'],['Выбор пациента','Практика'],['Помощь','Продолжить']]
+const extras=[['Вызвать врача','Динамика'],['Выбор пациента','Практика'],['Помощь','⬅️ Назад']]
 const menuKeys=[['🐴 Лошади','🐶 Собаки','🐱 Кошки'],['🎲 Случайный пациент'],['▶️ Продолжить приём'],['📊 Практика','❓ Помощь']]
 const pick=(list,s)=>list[(s.id+s.run)%list.length]
 const hello=['👋 Привет, коллега! Смена началась.','☕ Кофе допит? В приёмной уже ждут.','🚑 Дежурство открыто. Телефон не умолкает!','🌙 Ночная смена. Самое время для сюрпризов.']
 const openers=['','Здравствуйте, доктор!','Ой, как хорошо, что вы на месте.','Можно без очереди? Очень переживаю.','Доктор, гляньте, пожалуйста.','Я даже не знаю, с чего начать…']
 const icons=['🐴','🐶','🐱']
-const askKeys=[['Когда началось?','Нагрузка'],['Кормление','Питьё и пот'],['Стул','Мочеиспускание'],['Лекарства','Прошлые эпизоды'],['Продолжить']]
-const examKeys=[['Общий осмотр','Слизистые'],['Пульс','ЧДД','Температура'],['Сердце','Лёгкие','Перистальтика'],['Пальпация','Мышцы','Конечности'],['Глаза','Кожа','Копыта'],['Вызвать врача','Продолжить']]
-const labKeys=[['ОАК','Биохимия','Электролиты'],['Анализ мочи','УЗИ','Рентген'],['ЭКГ','Эндоскопия','Цитология'],['Все исследования','Продолжить']]
-const speciesKeys=[['🐴 Лошади','🐶 Собаки','🐱 Кошки'],['🎲 Другой случай','Повторить ошибки'],['Продолжить']]
+const askKeys=[['Когда началось?','Нагрузка'],['Кормление','Питьё и пот'],['Стул','Мочеиспускание'],['Лекарства','Прошлые эпизоды'],['⬅️ Назад']]
+const examKeys=[['Общий осмотр','Слизистые'],['Пульс','ЧДД','Температура'],['Сердце','Лёгкие','Перистальтика'],['Пальпация','Мышцы','Конечности'],['Глаза','Кожа','Копыта'],['Вызвать врача','⬅️ Назад']]
+const labKeys=[['ОАК','Биохимия','Электролиты'],['Анализ мочи','УЗИ','Рентген'],['ЭКГ','Эндоскопия','Цитология'],['Все исследования','⬅️ Назад']]
+const speciesKeys=[['🐴 Лошади','🐶 Собаки','🐱 Кошки'],['🎲 Другой случай','Повторить ошибки'],['⬅️ Назад']]
 const mapKeys={
  'вывод':'🧠 Ну что, какие версии? Напиши «Гипотеза: …» и почему так. Потом отдельно «План: …».',
  'спросить':'💬 О чём спросим владельца? Начало, нагрузка, еда, туалет, лекарства… Можно своими словами.',
@@ -779,6 +779,14 @@ const mapKeys={
 const botCommands=[
  ['start','Главное меню'],['shift','Выбор вида животного'],['patient','Другой пациент'],['menu','Вернуться к приёму'],['card','Карта осмотра'],['stats','Моя практика'],['mistakes','Повторить случай'],['help','Примеры сообщений'],['privacy','Хранение и удаление данных']
 ].map(([command,description])=>({command,description}))
+const mix=a=>{const x=[...a];for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}
+// Три случайных пациента с разными диагнозами; сначала те, что ещё не разобраны.
+function trio(s,kind){
+ const out=[],ids=mix(idList(kind).filter(i=>i!==s.id))
+ for(const i of [...ids.filter(i=>!s.stats[i]),...ids.filter(i=>s.stats[i])]){if(out.length<3&&!out.some(o=>records[o].p===records[i].p))out.push(i)}
+ return out
+}
+const dxOptions=p=>mix([p,...mix(protocols.filter(x=>x!==p&&x.kind===p.kind)).slice(0,2)]).map(x=>x.dx)
 const sqlSchema='CREATE TABLE IF NOT EXISTS visits2(chat INTEGER PRIMARY KEY, rev INTEGER NOT NULL, state TEXT NOT NULL)'
 const sqlLoad='SELECT state,rev FROM visits2 WHERE chat=?'
 const sqlSave='INSERT INTO visits2(chat,rev,state) VALUES(?,?,?) ON CONFLICT(chat) DO UPDATE SET rev=excluded.rev,state=excluded.state WHERE excluded.rev>visits2.rev'
@@ -797,7 +805,7 @@ function native(s,raw){
  if(/^(privacy|данные|приватность)$/.test(q))return reply('В базе хранится Telegram ID чата, номер сообщения, результаты и отметки о действиях. Имя, текст вопросов и заметок в базу бота не сохраняются. Историю чата хранит Telegram. Не присылай реальные персональные данные. Для удаления прогресса /delete.')
  if(q==='delete')return reply('⚠️ Точно стереть все результаты этого чата из базы бота? Переписка в Telegram останется. Чтобы подтвердить, нажми «Удалить прогресс навсегда».',['Удалить прогресс навсегда','Продолжить'].map(x=>[x]))
  if(q==='удалить прогресс навсегда')return {erase:true,text:'🧹 Готово, данные из базы бота удалены. Начать заново — /start.',reply_markup:{remove_keyboard:true}}
- if(/^(настройки|settings|rating|продолжить)$/.test(q))return reply(icons[r.p.kind]+' '+r.name+' · '+identity(r)+'\n'+r.quote+'\n\nКарта — /card. Статистика — /stats. В этом режиме результаты приватные. /privacy')
+ if(/^(настройки|settings|rating|продолжить|назад)$/.test(q))return reply(icons[r.p.kind]+' '+r.name+' · '+identity(r)+'\n'+r.quote+'\n\nКарта — /card. Статистика — /stats. В этом режиме результаты приватные. /privacy')
  if(/^(mistakes|повторить ошибки|ошибки)$/.test(q)){
   const ids=grade(s).retry
   const lines=ids.map(i=>String(i+1)+' · '+records[i].name)
@@ -813,15 +821,20 @@ function native(s,raw){
     const p=records[i].p
     return reply(p.dx+'\n'+p.why+'\n'+p.other+'\n'+refs[p.source])
  }
- let id=null
- const sel=q.match(/^(?:пациент|случай|case|patient) (\d+)$/)
+ let id=null,offer=null
+ const sel=q.match(/^(?:пациент|случай|case|patient) (\d+)(?: [а-я]+)?$/)
  const kind=[/^(лошадь|лошади|конь)$/,/^(собака|собаки|пес)$/,/^(кошка|кошки|кот|коты)$/].findIndex(x=>x.test(q))
  if(sel)id=Number(sel[1])-1
- else if(kind>=0)id=next(s,kind)
- else if(/^(patient|другой случай|следующий|новый пациент|следующий пациент)$/.test(q))id=next(s,q==='другой случай'?-1:r.p.kind)
- else if(q==='случайный пациент')id=next(s,Math.floor(Math.random()*3))
+ else if(kind>=0)offer=kind
+ else if(/^(patient|другой случай|следующий|новый пациент|следующий пациент)$/.test(q))offer=q==='другой случай'?-1:r.p.kind
+ else if(q==='случайный пациент')offer=-1
  else if(q==='повторить')id=s.id
  else if(q==='подтвердить смену'&&s.pending!=null)id=s.pending
+ if(offer!==null){
+   delete s.pending
+   const list=trio(s,offer)
+   return reply('🎯 Трое ждут в приёмной. Кого берёшь?\n\n'+list.map(i=>{const a=records[i];return icons[a.p.kind]+' '+a.name+' · '+identity(a)+'\n«'+a.quote+'»'}).join('\n\n'),[...list.map(i=>['👉 Пациент '+(i+1)+' · '+records[i].name]),['🎲 Другой случай','🏠 Меню']])
+ }
  if(id!==null){
    if(!records[id])return reply('🤔 Такого пациента нет. Номера от 1 до 100.')
    if(q!=='подтвердить смену'&&!s.closed&&(s.seen.length||s.entry||s.triage||s.plan)){
@@ -831,7 +844,13 @@ function native(s,raw){
  }
  delete s.pending
  if(['shift','выбор пациента','смена'].includes(q))return reply(mapKeys['выбор пациента'],speciesKeys)
- const actionKeys={'вывод':[['Записать гипотезу','Записать план'],['Вызвать врача','Разбор'],['Продолжить']],'спросить':askKeys,'осмотр':examKeys,'анализы':labKeys,'еще':extras}
+ const actionKeys={'вывод':[],'спросить':askKeys,'осмотр':examKeys,'анализы':labKeys,'еще':extras}
+ if(q==='вывод'&&!s.closed)return reply('🧠 Что у пациента? Выбери одну из трёх версий или напиши свою: «Гипотеза: …». Потом запиши «План: …» и жми «Разбор».',[...dxOptions(r.p).map(x=>[x]),['Записать план','Вызвать врача'],['Разбор','⬅️ Назад']])
+ const option=!s.closed&&protocols.find(p=>p.kind===r.p.kind&&clean(p.dx)===q)
+ if(option){
+   s.entry=true;s.correct=option===r.p;s.evidence=s.seen.filter(k=>r.p.keys.includes(k))
+   return reply('📝 Версия принята — '+option.dx+'.\nТеперь план: напиши «План: …». Ответ наставника — после кнопки «Разбор».',[['Записать план','Разбор'],['✅ Вывод','⬅️ Назад']])
+ }
  if(Object.hasOwn(actionKeys,q)&&!s.closed)return reply(mapKeys[q],actionKeys[q])
  if(q==='все исследования')return reply('🔬 Что назначаем? Напиши название из списка.\n'+toolsFor(r.p.kind).filter(k=>cat(k)===2).map(k=>names[k]).join(', ')+'.')
  if(q==='записать гипотезу'||q==='записать план')return reply('✍️ Начни следующее сообщение так\n'+(q.endsWith('план')?'План: ':'Гипотеза: ')+'…')
